@@ -1,0 +1,7 @@
+gradio==5.49.1
+anthropic
+requests
+pybind11
+PyQt6
+PyQt6-Pdf
+PyQt6-extensions
