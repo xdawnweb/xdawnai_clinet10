@@ -60,6 +60,17 @@ def pdf_context(files):
     return "\n\n".join(parts)
 
 
+def history_text(content):
+    """Gradio 6 stores message content as text or a list of blocks; keep only the text."""
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text"
+        ).strip()
+    return ""
+
+
 def chat(message, history):
     key = os.getenv("ANTHROPIC_API_KEY")
     if not key:
@@ -79,11 +90,11 @@ def chat(message, history):
         yield "پیامی دریافت نشد."
         return
     content = (doc + "\n\n" + text).strip() if doc else text
-    msgs = [
-        {"role": m["role"], "content": m["content"]}
-        for m in history
-        if isinstance(m.get("content"), str)
-    ]
+    msgs = []
+    for m in history:
+        t = history_text(m.get("content"))
+        if t:
+            msgs.append({"role": m["role"], "content": t})
     msgs.append({"role": "user", "content": content})
     answer = ""
     try:
@@ -103,11 +114,10 @@ def chat(message, history):
 
 demo = gr.ChatInterface(
     chat,
-    type="messages",
     multimodal=True,
     title="🌅 Xdawn AI",
     description="مدل Client 1.0، بر پایه Claude Haiku 5.5 | می‌توانید فایل PDF هم بفرستید",
-    chatbot=gr.Chatbot(type="messages", rtl=True, height=480),
+    chatbot=gr.Chatbot(rtl=True, height=480),
     textbox=gr.MultimodalTextbox(
         placeholder="پیام خود را بنویسید…", file_types=[".pdf"], file_count="multiple", rtl=True
     ),
