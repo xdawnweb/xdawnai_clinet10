@@ -74,3 +74,11 @@ def test_claude_haiku_call():
         messages=[{"role": "user", "content": "Say OK"}],
     )
     assert r.content
+
+
+def test_history_text():
+    import app
+
+    assert app.history_text("hi") == "hi"
+    assert app.history_text([{"type": "text", "text": "a"}, {"type": "file", "path": "x"}]) == "a"
+    assert app.history_text({"path": "x.pdf"}) == ""
