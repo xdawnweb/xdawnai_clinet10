@@ -4,7 +4,6 @@ name: Build and test Xdawn AI
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 jobs:
@@ -14,13 +13,16 @@ jobs:
       QT_QPA_PLATFORM: offscreen
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # optional
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          fetch-depth: 0
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.15.3"
 
-      - uses: julia-actions/setup-julia@v2
+      - uses: julia-actions/setup-julia@v3
         with:
           version: "1.13.5"
 
