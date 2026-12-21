@@ -23,7 +23,7 @@ end
 
 function handler(req::HTTP.Request)
     try
-        data = JSON3.read(req.body)
+        data = JSON3.read(String(req.body))
         return HTTP.Response(200, JSON3.write(Dict("messages" => prepare(data.messages))))
     catch err
         @error "engine error" exception = err
