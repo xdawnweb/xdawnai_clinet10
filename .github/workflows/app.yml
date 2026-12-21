@@ -1,0 +1,42 @@
+# Builds and tests Xdawn AI on GitHub (no Docker, no Hugging Face needed).
+name: Build and test Xdawn AI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    env:
+      QT_QPA_PLATFORM: offscreen
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}  # optional
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.15.3"
+
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.13.5"
+
+      - name: System libraries for Qt and C++
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ libgl1 libegl1 libxkbcommon0 libfontconfig1 libdbus-1-3 libglib2.0-0
+
+      - name: Install Julia packages
+        run: julia -e 'using Pkg; Pkg.add(["HTTP","JSON3"]); Pkg.precompile()'
+
+      - name: Install Python packages
+        run: pip install -r requirements.txt pytest reportlab
+
+      - name: Build C++ extension
+        run: bash cpp/build.sh
+
+      - name: Run tests
+        run: pytest -v tests
