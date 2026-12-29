@@ -56,7 +56,9 @@ def pdf_context(files):
         text = textkit.clean_text(pdf_reader.extract_text(path))
         chunks = textkit.chunk_text(text, 6000, 300)[:MAX_PDF_CHUNKS]
         if chunks:
-            parts.append(f"[PDF: {os.path.basename(path)}]\n" + "\n".join(chunks))
+            st = textkit.analyze(text)  # C++23
+            head = f"[PDF: {os.path.basename(path)} | {st['chars']} chars, {st['words']} words]"
+            parts.append(head + "\n" + "\n".join(chunks))
     return "\n\n".join(parts)
 
 
@@ -71,15 +73,18 @@ def history_text(content):
     return ""
 
 
-def chat(message, history):
+def make_client():
+    """Direct Anthropic API only. Returns None if no key is set."""
     key = os.getenv("ANTHROPIC_API_KEY")
-    if not key:
-        yield "کلید ANTHROPIC_API_KEY در تنظیمات Space ثبت نشده است."
+    return anthropic.Anthropic(api_key=key) if key else None
+
+
+def chat(message, history):
+    client = make_client()
+    if client is None:
+        yield "کلید ANTHROPIC_API_KEY ثبت نشده است."
         return
     text = (message.get("text") or "").strip()
-    if len(text) > 8000:
-        yield "پیام خیلی طولانی است (حداکثر ۸۰۰۰ نویسه)."
-        return
     try:
         doc = pdf_context(message.get("files"))
     except Exception as e:
@@ -96,11 +101,11 @@ def chat(message, history):
         if t:
             msgs.append({"role": m["role"], "content": t})
     msgs.append({"role": "user", "content": content})
+    prepared = prepare(msgs)
     answer = ""
     try:
-        client = anthropic.Anthropic(api_key=key)
         with client.messages.stream(
-            model=MODEL, max_tokens=4096, system=SYSTEM, messages=prepare(msgs)
+            model=MODEL, max_tokens=8192, system=SYSTEM, messages=prepared
         ) as stream:
             for t in stream.text_stream:
                 answer += t
@@ -112,16 +117,42 @@ def chat(message, history):
         yield answer + "\n\n⚠️ خطایی رخ داد. دوباره تلاش کنید."
 
 
+CSS = """
+:root, .gradio-container {
+  --body-background-fill: #faf9f5; --background-fill-primary: #ffffff;
+  --background-fill-secondary: #f5f4ed; --body-text-color: #29261b;
+  --border-color-primary: #e8e6dc; --button-primary-background-fill: #d97757;
+  --button-primary-background-fill-hover: #c6613f; --button-primary-text-color: #ffffff;
+  --color-accent: #d97757; --block-radius: 18px; --input-radius: 18px;
+}
+.dark, .dark .gradio-container {
+  --body-background-fill: #262624; --background-fill-primary: #30302e;
+  --background-fill-secondary: #1f1e1d; --body-text-color: #f5f4ed;
+  --border-color-primary: #3d3d3a;
+}
+.gradio-container { font-family: "Segoe UI", system-ui, -apple-system, sans-serif !important; }
+h1, .prose h1 { font-family: Georgia, "Times New Roman", serif !important; font-weight: 500; letter-spacing: -0.01em; }
+footer { display: none !important; }
+"""
+
+THEME = gr.themes.Base(
+    primary_hue=gr.themes.colors.orange,
+    neutral_hue=gr.themes.colors.stone,
+    radius_size=gr.themes.sizes.radius_lg,
+)
+
 demo = gr.ChatInterface(
     chat,
     multimodal=True,
-    title="🌅 Xdawn AI",
-    description="مدل Client 1.0، بر پایه Claude Haiku 5.5 | می‌توانید فایل PDF هم بفرستید",
-    chatbot=gr.Chatbot(rtl=True, height=480),
+    title="✻ Xdawn AI",
+    description="Client 1.0 · بر پایه Claude Haiku 5.5 · می‌توانید فایل PDF هم بفرستید",
+    chatbot=gr.Chatbot(rtl=True, height=520, placeholder="امروز چه کمکی از دستم برمی‌آید؟"),
     textbox=gr.MultimodalTextbox(
         placeholder="پیام خود را بنویسید…", file_types=[".pdf"], file_count="multiple", rtl=True
     ),
 )
 
 if __name__ == "__main__":
-    demo.queue(default_concurrency_limit=4).launch(server_name="0.0.0.0", server_port=7860)
+    demo.queue(default_concurrency_limit=4).launch(
+        server_name="0.0.0.0", server_port=7860, theme=THEME, css=CSS
+    )

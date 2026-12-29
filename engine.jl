@@ -1,8 +1,8 @@
 # Julia context engine: cleans and trims the chat history
 using HTTP, JSON3
 
-const MAX_CHARS = 100_000
-const MAX_TURNS = 20
+const MAX_CHARS = 400_000
+const MAX_TURNS = 40
 
 function prepare(messages)
     kept = Dict{String,String}[]
@@ -11,7 +11,8 @@ function prepare(messages)
         text = String(strip(String(m.content)))
         isempty(text) && continue
         total += length(text)
-        (total > MAX_CHARS || length(kept) >= MAX_TURNS) && break
+        # the newest message is always kept, whatever its length
+        (!isempty(kept) && (total > MAX_CHARS || length(kept) >= MAX_TURNS)) && break
         pushfirst!(kept, Dict("role" => String(m.role), "content" => text))
     end
     # the conversation must start with a user message
@@ -23,7 +24,7 @@ end
 
 function handler(req::HTTP.Request)
     try
-        data = JSON3.read(String(req.body))
+        data = JSON3.read(req.body)
         return HTTP.Response(200, JSON3.write(Dict("messages" => prepare(data.messages))))
     catch err
         @error "engine error" exception = err
