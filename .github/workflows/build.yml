@@ -1,0 +1,36 @@
+# Creates the folder build/ with four sub-folders in the repository.
+# Run it from the Actions tab: Create build folders -> Run workflow.
+name: Create build folders
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  create-folders:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+
+      - name: Create folders
+        run: |
+          for d in windows macintosh Linux solaris; do
+            mkdir -p "build/$d"
+            touch "build/$d/.gitkeep"   # git does not keep empty folders
+          done
+
+      - name: Commit and push
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add build
+          if git diff --cached --quiet; then
+            echo "build folders already exist"
+          else
+            git commit -m "Create build folders"
+            git push origin main
+          fi
