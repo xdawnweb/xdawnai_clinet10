@@ -82,3 +82,24 @@ def test_history_text():
     assert app.history_text("hi") == "hi"
     assert app.history_text([{"type": "text", "text": "a"}, {"type": "file", "path": "x"}]) == "a"
     assert app.history_text({"path": "x.pdf"}) == ""
+
+
+def test_cpp23_analyze():
+    import textkit
+
+    st = textkit.analyze("سلام دنیا\nhello")
+    assert st["chars"] == 15 and st["words"] == 3 and st["lines"] == 2
+    assert 0.5 < st["persian_ratio"] < 0.7
+    assert textkit.utf8_length("سلام") == 4
+    with pytest.raises(ValueError):
+        textkit.utf8_length(b"ab\xff".decode("latin-1").encode("latin-1"))
+
+
+def test_anthropic_client(monkeypatch):
+    import app
+
+    monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
+    assert app.make_client() is None
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+    monkeypatch.delenv("ANTHROPIC_BASE_URL", raising=False)
+    assert "api.anthropic.com" in str(app.make_client().base_url)
